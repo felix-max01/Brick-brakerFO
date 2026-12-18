@@ -20,7 +20,9 @@
         }
       }
       *{box-sizing:border-box}
-      html,body{margin:0;padding:0}
+      html,body{margin:0;padding:0;overscroll-behavior-y:none}
+      body{touch-action:manipulation}
+      body.fs-lock{overflow:hidden}
       body{
         font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
         background:
@@ -102,6 +104,34 @@
       .controls .btn{flex:1;padding:12px 10px;font-size:15px;min-width:104px}
       #fireBtn{background:linear-gradient(92deg,#ea580c,#dc2626);box-shadow:0 10px 24px rgba(220,38,38,.35)}
       #fireBtn:disabled{opacity:.38;box-shadow:none;cursor:default}
+      .stage-fs{
+        position:absolute;top:10px;right:10px;z-index:4;width:44px;height:44px;min-height:44px;padding:0;
+        border-radius:12px;border:1px solid rgba(255,255,255,.35);background:rgba(6,9,26,.72);
+        color:#fff;font-size:20px;line-height:1;display:grid;place-items:center;
+      }
+      /* Tela cheia (API do navegador ou modo expandido de reserva) */
+      .game-card:fullscreen,.game-card.fs-fallback{
+        background:var(--panel);border:0;border-radius:0;overflow:auto;
+        padding:max(12px,env(safe-area-inset-top,0px)) max(12px,env(safe-area-inset-right,0px))
+                max(12px,env(safe-area-inset-bottom,0px),var(--bottom-padding,0px)) max(12px,env(safe-area-inset-left,0px));
+      }
+      .game-card.fs-fallback{position:fixed;inset:0;z-index:999}
+      .game-card:fullscreen .stage,.game-card.fs-fallback .stage{
+        width:min(100%,calc((100dvh - 238px)*.75));margin-inline:auto;
+      }
+      .game-card:fullscreen .effects,.game-card.fs-fallback .effects{min-height:32px;align-content:flex-start}
+      .game-card:fullscreen .controls,.game-card.fs-fallback .controls{max-width:720px;margin-inline:auto}
+      /* Celular deitado / janela baixa: HUD e botões compactos para caber o tabuleiro */
+      @media (max-height:560px){
+        .game-card:fullscreen .stage,.game-card.fs-fallback .stage{width:min(100%,calc((100dvh - 158px)*.75))}
+        .game-card:fullscreen .hud,.game-card.fs-fallback .hud{margin-bottom:6px}
+        .game-card:fullscreen .stat,.game-card.fs-fallback .stat{padding:3px 6px}
+        .game-card:fullscreen .stat strong,.game-card.fs-fallback .stat strong{font-size:15px}
+        .game-card:fullscreen .progress-row,.game-card.fs-fallback .progress-row{display:none}
+        .game-card:fullscreen .effects,.game-card.fs-fallback .effects{display:none}
+        .game-card:fullscreen .controls,.game-card.fs-fallback .controls{margin-top:8px}
+        .game-card:fullscreen .controls .btn,.game-card.fs-fallback .controls .btn{padding:8px 10px;min-height:40px}
+      }
 
       .side{display:flex;flex-direction:column;gap:16px;min-width:0}
       .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:var(--shadow)}
@@ -156,7 +186,7 @@
       </header>
 
       <div class="layout">
-        <section class="game-card" aria-label="Área do jogo">
+        <section class="game-card" id="gameCard" aria-label="Área do jogo">
           <div class="hud">
             <div class="stat"><small>Pontos</small><strong id="score">0</strong></div>
             <div class="stat"><small>Fase</small><strong id="levelNum">1/40</strong></div>
@@ -180,6 +210,7 @@
               <div class="ov-credits" id="ovCredits" hidden>🏆 <strong>Créditos</strong><br>Felix &amp; Sexta-feira<br><span>Você pediu, testou e venceu as 40 fases. Eu programei cada uma delas. Que dupla!</span></div>
               <button class="btn" id="ovBtn" type="button">▶ Jogar</button>
             </div>
+            <button class="stage-fs" id="stageFsBtn" type="button" aria-label="Tela cheia" title="Tela cheia (F)">⛶</button>
           </div>
 
           <div class="effects" id="effects" aria-live="polite"></div>
@@ -189,6 +220,7 @@
             <button class="btn secondary" id="pauseBtn" type="button">⏸ Pausar</button>
             <button class="btn secondary" id="soundBtn" type="button">🔊 Som</button>
             <button class="btn secondary" id="restartBtn" type="button">↻ Reiniciar</button>
+            <button class="btn secondary" id="fsBtn" type="button">⛶ Tela cheia</button>
           </div>
         </section>
 
@@ -221,6 +253,7 @@
               <span class="key">← → ou A / D — mover</span>
               <span class="key">Espaço — lançar / atirar</span>
               <span class="key">P — pausar</span>
+              <span class="key">F — tela cheia</span>
               <span class="key">Arrastar — mover no celular</span>
             </div>
           </section>
@@ -237,7 +270,21 @@
       var canvas = document.getElementById("game");
       var ctx = canvas.getContext("2d");
       var stage = document.getElementById("stage");
+      var gameCard = document.getElementById("gameCard");
       var $ = function(id){ return document.getElementById(id); };
+
+      /* ---------- Resolução do canvas (nítido no celular e no PC/tela cheia) ---------- */
+      var renderScale = 1;
+      function fitCanvas(){
+        var rect = canvas.getBoundingClientRect();
+        if(!rect.width) return;
+        var scale = Math.min(3, Math.max(1, (rect.width / W) * (window.devicePixelRatio || 1)));
+        var pw = Math.round(W * scale), ph = Math.round(H * scale);
+        if(canvas.width !== pw || canvas.height !== ph){ canvas.width = pw; canvas.height = ph; }
+        renderScale = scale;
+      }
+      window.addEventListener("resize", fitCanvas);
+      window.addEventListener("orientationchange", function(){ setTimeout(fitCanvas, 120); });
 
       /* ---------- Fases ----------
          . vazio | 1-5 bloco comum (cor) | a/b/c reforçado 2/3/4 vidas
@@ -878,6 +925,7 @@
         return "rgb("+r+","+g+","+b+")";
       }
       function draw(){
+        ctx.setTransform(renderScale,0,0,renderScale,0,0);
         ctx.save();
         if(shake>0) ctx.translate((Math.random()-.5)*shake, (Math.random()-.5)*shake);
         var bg = ctx.createLinearGradient(0,0,0,H);
@@ -1037,10 +1085,12 @@
       });
       stage.addEventListener("pointerdown", function(e){
         if(e.target.closest("button")) return;
+        try{ stage.setPointerCapture(e.pointerId); }catch(err){}
         if(state==="ready"){ paddle.targetX = pointerX(e); launch(); }
         else if(state==="playing"){ paddle.targetX = pointerX(e); firingHeld = true; shoot(); }
       });
       window.addEventListener("pointerup", function(){ firingHeld = false; });
+      window.addEventListener("pointercancel", function(){ firingHeld = false; });
       stage.addEventListener("touchmove", function(e){ e.preventDefault(); }, { passive:false });
 
       document.addEventListener("keydown", function(e){
@@ -1053,6 +1103,8 @@
           else if(state==="menu"||state==="levelclear"||state==="gameover"||state==="victory") ovAction();
         }
         if(k==="p") togglePause();
+        if(k==="f" && !e.metaKey && !e.ctrlKey && !e.altKey) toggleFullscreen();
+        if(e.key==="Escape" && gameCard.classList.contains("fs-fallback")) toggleFullscreen();
       });
       document.addEventListener("keyup", function(e){
         var k = e.key.length===1 ? e.key.toLowerCase() : e.key;
@@ -1103,8 +1155,75 @@
       fireBtn.addEventListener("pointerup", function(){ firingHeld = false; });
       fireBtn.addEventListener("pointerleave", function(){ firingHeld = false; });
 
+      /* ---------- Tela cheia (PC e celular) ---------- */
+      function isFullscreen(){
+        return document.fullscreenElement === gameCard || gameCard.classList.contains("fs-fallback");
+      }
+      function updateFsUI(){
+        var on = isFullscreen();
+        $("fsBtn").textContent = on ? "⛶ Sair da tela cheia" : "⛶ Tela cheia";
+        var sf = $("stageFsBtn");
+        sf.textContent = on ? "🗗" : "⛶";
+        sf.setAttribute("aria-label", on ? "Sair da tela cheia" : "Tela cheia");
+        sf.title = on ? "Sair da tela cheia (Esc)" : "Tela cheia (F)";
+        setTimeout(fitCanvas, 60);
+      }
+      function enterFallback(){
+        // Navegador sem Fullscreen API para elementos (ex.: Safari no iPhone)
+        // ou permissão negada: expande o jogo para ocupar toda a janela.
+        gameCard.classList.add("fs-fallback");
+        document.body.classList.add("fs-lock");
+        window.scrollTo(0,0);
+        updateFsUI();
+        hintOrientation();
+      }
+      function hintOrientation(){
+        if(window.innerWidth > window.innerHeight && window.matchMedia("(pointer:coarse)").matches)
+          toast("📱 Vire o celular na vertical para jogar maior");
+      }
+      function toggleFullscreen(){
+        if(isFullscreen()){
+          gameCard.classList.remove("fs-fallback");
+          document.body.classList.remove("fs-lock");
+          if(document.fullscreenElement && document.exitFullscreen){
+            var out = document.exitFullscreen();
+            if(out && out.catch) out.catch(function(){});
+          }
+          try{ if(screen.orientation && screen.orientation.unlock) screen.orientation.unlock(); }catch(e){}
+          updateFsUI();
+          return;
+        }
+        var req = gameCard.requestFullscreen || gameCard.webkitRequestFullscreen;
+        if(!req){ enterFallback(); return; }
+        try{
+          var p = req.call(gameCard);
+          if(p && p.then){
+            p.then(function(){
+              updateFsUI(); hintOrientation();
+              try{
+                if(screen.orientation && screen.orientation.lock){
+                  var lp = screen.orientation.lock("portrait");
+                  if(lp && lp.catch) lp.catch(function(){});
+                }
+              }catch(e){}
+            }).catch(function(){ enterFallback(); });
+          } else {
+            // Safari antigo não devolve promessa: confere se entrou mesmo.
+            setTimeout(function(){
+              if(document.fullscreenElement === gameCard || document.webkitFullscreenElement === gameCard) updateFsUI();
+              else enterFallback();
+            }, 350);
+          }
+        }catch(e){ enterFallback(); }
+      }
+      $("fsBtn").addEventListener("click", toggleFullscreen);
+      $("stageFsBtn").addEventListener("click", toggleFullscreen);
+      document.addEventListener("fullscreenchange", updateFsUI);
+      document.addEventListener("webkitfullscreenchange", updateFsUI);
+
       /* ---------- Início ---------- */
       buildLevel(1);
+      fitCanvas();
       state = "menu";
       showOverlay("40 fases · desbloqueio em sequência", "Brick Breaker",
         "Quebre os blocos, desvie da cápsula que encolhe a barra e pegue as boas: barra gigante, bolinhas duplicadas, laser para atirar, escudo e bola de fogo. A fase seguinte só abre depois que você conclui a atual — e a dificuldade sobe aos poucos, fase a fase, até a Lenda Final.",
