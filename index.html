@@ -1,0 +1,1117 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>Jogo Brick Breaker</title>
+    <style>
+      :root{
+        --bg:#eef1f8; --panel:#ffffff; --panel2:#f4f6fc; --ink:#141a2e; --muted:#5b657f;
+        --line:#d9dfee; --accent:#6d28d9; --accent2:#0891b2; --good:#059669; --bad:#dc2626;
+        --shadow:0 18px 45px rgba(30,35,80,.16);
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --bg:#070a18; --panel:#10162b; --panel2:#161e38; --ink:#eef1ff; --muted:#9aa6c7;
+          --line:#263157; --accent:#a78bfa; --accent2:#22d3ee; --good:#34d399; --bad:#f87171;
+          --shadow:0 18px 45px rgba(0,0,0,.5);
+        }
+      }
+      *{box-sizing:border-box}
+      html,body{margin:0;padding:0}
+      body{
+        font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+        background:
+          radial-gradient(900px 500px at 15% -10%, rgba(124,58,237,.22), transparent 60%),
+          radial-gradient(800px 500px at 95% 0%, rgba(8,145,178,.20), transparent 60%),
+          var(--bg);
+        color:var(--ink);
+        padding-bottom:max(env(safe-area-inset-bottom,0px), var(--bottom-padding,0px));
+        -webkit-tap-highlight-color:transparent;
+      }
+      button{font-family:inherit;min-height:44px;cursor:pointer}
+      .wrap{max-width:1180px;margin:0 auto;padding:18px 16px 34px}
+      .topbar{display:flex;align-items:flex-end;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:14px}
+      h1{
+        font-family:"Arial Black","Segoe UI",system-ui,sans-serif;font-weight:900;letter-spacing:.04em;
+        font-size:clamp(26px,5vw,42px);line-height:1;margin:0;
+        background:linear-gradient(92deg,#f472b6,#a78bfa 45%,#22d3ee);
+        -webkit-background-clip:text;background-clip:text;color:transparent;
+      }
+      .subtitle{color:var(--muted);margin:7px 0 0;font-size:15px;max-width:560px;line-height:1.45}
+      .record{
+        background:var(--panel);border:1px solid var(--line);border-radius:14px;
+        padding:10px 16px;text-align:center;box-shadow:var(--shadow);min-width:128px;
+      }
+      .record small{display:block;color:var(--muted);font-size:11px;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+      .record strong{font-family:"Arial Black","Segoe UI",system-ui,sans-serif;font-size:24px}
+
+      .layout{display:grid;grid-template-columns:minmax(0,620px) 1fr;gap:18px;align-items:start;justify-content:center}
+      @media (max-width:920px){.layout{grid-template-columns:minmax(0,620px)}}
+
+      .game-card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:14px;box-shadow:var(--shadow)}
+      .hud{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px}
+      .stat{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:7px 6px;text-align:center}
+      .stat small{display:block;color:var(--muted);font-size:10px;font-weight:800;letter-spacing:.11em;text-transform:uppercase}
+      .stat strong{font-family:"Arial Black","Segoe UI",system-ui,sans-serif;font-size:19px;line-height:1.25}
+      .stat .hearts{color:#f43f5e;letter-spacing:2px;font-size:16px}
+      .progress-row{display:flex;align-items:center;gap:10px;margin:2px 2px 10px;font-size:12.5px;color:var(--muted);font-weight:600}
+      .progress{flex:1;height:9px;border-radius:99px;background:var(--panel2);border:1px solid var(--line);overflow:hidden}
+      .progress i{display:block;height:100%;width:0%;border-radius:99px;background:linear-gradient(90deg,#f472b6,#a78bfa,#22d3ee);transition:width .35s ease}
+
+      .stage{position:relative;border-radius:16px;overflow:hidden;background:#0a0f24;touch-action:none;user-select:none;-webkit-user-select:none}
+      canvas{display:block;width:100%;height:auto;aspect-ratio:600/800}
+      .overlay{
+        position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+        text-align:center;padding:26px;background:rgba(6,9,26,.72);backdrop-filter:blur(3px);color:#eef1ff;z-index:3;
+      }
+      .overlay[hidden]{display:none}
+      .overlay .kicker{font-family:"Arial Black","Segoe UI",system-ui,sans-serif;font-size:12px;letter-spacing:.28em;color:#22d3ee;font-weight:800;text-transform:uppercase}
+      .overlay h2{font-family:"Arial Black","Segoe UI",system-ui,sans-serif;font-size:clamp(28px,7vw,44px);margin:10px 0 8px;line-height:1.08}
+      .overlay p{color:#c3cbeb;margin:0 0 20px;line-height:1.55;max-width:420px;font-size:15px}
+      .btn{
+        border:0;border-radius:13px;padding:12px 22px;font-weight:800;font-size:16px;color:#fff;
+        background:linear-gradient(92deg,#db2777,#7c3aed 55%,#0891b2);
+        box-shadow:0 10px 24px rgba(124,58,237,.4);
+      }
+      .btn:active{transform:translateY(1px)}
+      .btn.secondary{background:var(--panel2);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+      .hint{
+        position:absolute;left:50%;bottom:64px;transform:translateX(-50%);z-index:2;white-space:nowrap;
+        background:rgba(6,9,26,.78);color:#fff;border:1px solid rgba(255,255,255,.25);
+        padding:8px 14px;border-radius:99px;font-size:13.5px;font-weight:700;pointer-events:none;
+      }
+      .hint[hidden]{display:none}
+      .toast{
+        position:absolute;left:50%;top:14px;transform:translate(-50%,-8px);z-index:2;white-space:nowrap;max-width:94%;
+        background:rgba(6,9,26,.85);color:#fff;border:1px solid rgba(255,255,255,.28);
+        padding:9px 16px;border-radius:99px;font-size:14px;font-weight:800;opacity:0;pointer-events:none;
+        transition:opacity .2s ease,transform .2s ease;text-overflow:ellipsis;overflow:hidden;
+      }
+      .toast.show{opacity:1;transform:translate(-50%,0)}
+      .effects{display:flex;flex-wrap:wrap;gap:7px;min-height:0;margin-top:10px}
+      .effects:empty{margin-top:0}
+      .chip{
+        font-size:12.5px;font-weight:800;padding:6px 11px;border-radius:99px;
+        background:var(--panel2);border:1px solid var(--line);color:var(--ink);
+      }
+      .chip.bad{color:var(--bad);border-color:var(--bad)}
+      .controls{display:flex;gap:9px;margin-top:12px;flex-wrap:wrap}
+      .controls .btn{flex:1;padding:12px 10px;font-size:15px;min-width:104px}
+      #fireBtn{background:linear-gradient(92deg,#ea580c,#dc2626);box-shadow:0 10px 24px rgba(220,38,38,.35)}
+      #fireBtn:disabled{opacity:.38;box-shadow:none;cursor:default}
+
+      .side{display:flex;flex-direction:column;gap:16px;min-width:0}
+      .card{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;box-shadow:var(--shadow)}
+      .card h3{margin:0 0 6px;font-size:17px}
+      .card p{color:var(--muted);line-height:1.55;margin:0;font-size:14.5px}
+      .level-name{font-family:"Arial Black","Segoe UI",system-ui,sans-serif;font-size:20px;font-weight:800}
+      .level-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:13px}
+      .level-grid button{
+        border:1px solid var(--line);background:var(--panel2);color:var(--ink);border-radius:12px;
+        font-family:"Arial Black","Segoe UI",system-ui,sans-serif;font-weight:800;font-size:16px;padding:6px 0;
+      }
+      .level-grid button.current{background:linear-gradient(92deg,#db2777,#7c3aed);color:#fff;border-color:transparent}
+      .level-grid button.done{border-color:var(--good);color:var(--good)}
+      .legend{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:12px}
+      @media (max-width:460px){.legend{grid-template-columns:1fr}}
+      .legend-item{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;line-height:1.4}
+      .legend-item b{display:block;font-size:13.5px}
+      .legend-item span{color:var(--muted)}
+      .capsule{
+        flex:0 0 auto;width:40px;height:24px;border-radius:99px;display:grid;place-items:center;
+        color:#fff;font-weight:900;font-size:13px;margin-top:1px;border:2px solid rgba(255,255,255,.55);
+        box-shadow:inset 0 -5px 8px rgba(0,0,0,.25);
+      }
+      .keys{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}
+      .key{font-size:12.5px;font-weight:700;background:var(--panel2);border:1px solid var(--line);border-bottom-width:3px;border-radius:8px;padding:6px 10px}
+      .brick-types{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:12px;font-size:13.5px}
+      @media (max-width:460px){.brick-types{grid-template-columns:1fr}}
+      .brick-types div{display:flex;gap:10px;align-items:center;line-height:1.4}
+      .swatch{flex:0 0 auto;width:38px;height:18px;border-radius:5px;border:1px solid rgba(0,0,0,.25)}
+      .brick-types span{color:var(--muted)}
+      @media (min-width:921px){.level-grid{grid-template-columns:repeat(8,1fr)}}
+      .level-grid button{min-height:48px;line-height:1.15}
+      .level-grid button.locked{opacity:.42;cursor:not-allowed;background:var(--panel)}
+      .level-grid button .mark{display:block;font-size:10px;font-weight:800;line-height:1.1}
+      .unlock-info{margin-top:12px !important;font-weight:700;color:var(--ink) !important}
+      .ov-credits{margin:-6px 0 20px;padding:14px 20px;border:1px solid rgba(255,255,255,.3);border-radius:14px;background:rgba(255,255,255,.08);line-height:1.55;font-size:15px}
+      .ov-credits[hidden]{display:none}
+      .ov-credits strong{font-family:"Arial Black","Segoe UI",system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;font-size:13px;color:#22d3ee}
+      .ov-credits span{color:#c3cbeb;font-size:13.5px}
+      footer{color:var(--muted);font-size:13px;text-align:center;margin-top:20px;line-height:1.6}
+      @media (prefers-reduced-motion: reduce){.progress i,.toast{transition:none}}
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <header class="topbar">
+        <div>
+          <h1>BRICK BREAKER</h1>
+          <p class="subtitle">40 fases em sequência — a próxima só desbloqueia quando você conclui a anterior, nada de pular etapas. A dificuldade sobe aos poucos: bolinha mais rápida, barra um pouco menor e blocos mais resistentes. Pegue os upgrades que caem e evolua!</p>
+        </div>
+        <div class="record"><small>Recorde da sessão</small><strong id="best">0</strong></div>
+      </header>
+
+      <div class="layout">
+        <section class="game-card" aria-label="Área do jogo">
+          <div class="hud">
+            <div class="stat"><small>Pontos</small><strong id="score">0</strong></div>
+            <div class="stat"><small>Fase</small><strong id="levelNum">1/40</strong></div>
+            <div class="stat"><small>Vidas</small><strong class="hearts" id="lives">♥♥♥</strong></div>
+            <div class="stat"><small>Combo</small><strong id="combo">×1</strong></div>
+          </div>
+          <div class="progress-row">
+            <span id="levelLabel">Fase 1</span>
+            <div class="progress"><i id="progressBar"></i></div>
+            <span id="bricksLeft"></span>
+          </div>
+
+          <div class="stage" id="stage">
+            <canvas id="game" width="600" height="800" aria-label="Jogo Brick Breaker. Mova o dedo ou o mouse para controlar a barra."></canvas>
+            <div class="toast" id="toast" role="status"></div>
+            <div class="hint" id="hint" hidden>Toque ou aperte Espaço para lançar a bolinha</div>
+            <div class="overlay" id="overlay">
+              <div class="kicker" id="ovKicker">Prepare-se</div>
+              <h2 id="ovTitle">Brick Breaker</h2>
+              <p id="ovText"></p>
+              <div class="ov-credits" id="ovCredits" hidden>🏆 <strong>Créditos</strong><br>Felix &amp; Sexta-feira<br><span>Você pediu, testou e venceu as 40 fases. Eu programei cada uma delas. Que dupla!</span></div>
+              <button class="btn" id="ovBtn" type="button">▶ Jogar</button>
+            </div>
+          </div>
+
+          <div class="effects" id="effects" aria-live="polite"></div>
+
+          <div class="controls">
+            <button class="btn" id="fireBtn" type="button" disabled>🔫 Atirar</button>
+            <button class="btn secondary" id="pauseBtn" type="button">⏸ Pausar</button>
+            <button class="btn secondary" id="soundBtn" type="button">🔊 Som</button>
+            <button class="btn secondary" id="restartBtn" type="button">↻ Reiniciar</button>
+          </div>
+        </section>
+
+        <aside class="side">
+          <section class="card">
+            <div class="level-name" id="sideLevelName">Fase 1 — Aquecimento</div>
+            <p id="sideLevelDesc" style="margin-top:6px"></p>
+            <div class="level-grid" id="levelGrid" aria-label="Pular para uma fase"></div>
+            <p class="unlock-info" id="unlockInfo"></p>
+            <p style="margin-top:6px;font-size:12.5px">🔒 Fase com cadeado está bloqueada: conclua a anterior para liberar. Você pode rejogar qualquer fase já desbloqueada tocando no número dela.</p>
+          </section>
+
+          <section class="card">
+            <h3>Upgrades que caem dos blocos</h3>
+            <p>Encoste na cápsula com a barra para pegar. Cuidado: nem tudo que cai ajuda…</p>
+            <div class="legend" id="legend"></div>
+          </section>
+
+          <section class="card">
+            <h3>Tipos de bloco</h3>
+            <div class="brick-types">
+              <div><i class="swatch" style="background:linear-gradient(180deg,#38bdf8,#2563eb)"></i><div><b>Comum</b><br><span>Quebra com 1 batida</span></div></div>
+              <div><i class="swatch" style="background:linear-gradient(180deg,#fbbf24,#d97706)"></i><div><b>Reforçado</b><br><span>Precisa de 2 ou 3 batidas</span></div></div>
+              <div><i class="swatch" style="background:linear-gradient(180deg,#94a3b8,#475569)"></i><div><b>Aço</b><br><span>Não quebra — desvia a bolinha</span></div></div>
+              <div><i class="swatch" style="background:linear-gradient(180deg,#fb7185,#be123c)"></i><div><b>Explosivo</b><br><span>Explode e leva os vizinhos junto</span></div></div>
+            </div>
+            <h3 style="margin-top:18px">Como jogar</h3>
+            <p>Mova a barra com o dedo, o mouse ou as setas. A pontinha da barra manda a bolinha para o lado — use isso para mirar. Quebrar blocos sem tocar na barra aumenta o combo e os pontos.</p>
+            <div class="keys">
+              <span class="key">← → ou A / D — mover</span>
+              <span class="key">Espaço — lançar / atirar</span>
+              <span class="key">P — pausar</span>
+              <span class="key">Arrastar — mover no celular</span>
+            </div>
+          </section>
+        </aside>
+      </div>
+
+      <footer>Boa sorte, Felix! São 40 fases em sequência até a Lenda Final — guarde o laser para ela.<br><strong>Créditos: Felix &amp; Sexta-feira</strong> — ideia, testes e torcida de um lado; código e fases do outro. 🎮</footer>
+    </div>
+
+    <script>
+    (function(){
+      "use strict";
+      var W = 600, H = 800;
+      var canvas = document.getElementById("game");
+      var ctx = canvas.getContext("2d");
+      var stage = document.getElementById("stage");
+      var $ = function(id){ return document.getElementById(id); };
+
+      /* ---------- Fases ----------
+         . vazio | 1-5 bloco comum (cor) | a/b/c reforçado 2/3/4 vidas
+         X aço | E explosivo | * bloco com upgrade garantido */
+      var LEVELS = [
+        { name:"Aquecimento", desc:"Blocos simples para pegar o ritmo. Fique de olho nas primeiras cápsulas de upgrade.",
+          map:[
+            "1111111111",
+            "2222222222",
+            "3333333333",
+            "4444444444",
+            "5555555555"]},
+        { name:"A Pirâmide", desc:"A pirâmide concentra os blocos no meio. Mire nas laterais para a bolinha ricochetear lá dentro.",
+          map:[
+            "....11....",
+            "...2222...",
+            "..333333..",
+            ".44444444.",
+            "5555555555",
+            "1111111111"]},
+        { name:"Xadrez Maluco", desc:"Buracos por todo lado e os primeiros blocos reforçados, que precisam de 2 batidas.",
+          map:[
+            "1.2.3.4.5.",
+            ".2.3.4.5.1",
+            "3.a.5.1.a.",
+            ".4.5.1.2.3",
+            "5.1.a.3.4.",
+            ".1.2.3.4.5"]},
+        { name:"Coração Partido", desc:"Um coração de blocos reforçados. A bolinha fica presa ricocheteando no meio — aproveite!",
+          map:[
+            ".11....11.",
+            "1aa1..1aa1",
+            "1aaaaaaa a1".replace(" ",""),
+            ".1aaaaaa1.",
+            "..1aaaa1..",
+            "...1aa1...",
+            "....11...."]},
+        { name:"Muralha de Aço", desc:"Blocos de aço não quebram e protegem os de trás. Ache as brechas nas laterais.",
+          map:[
+            "1111111111",
+            "2X22XX22X2",
+            "3333333333",
+            ".X.4444.X.",
+            "5555555555",
+            "a.a.a.a.a."]},
+        { name:"Campo Minado", desc:"Blocos explosivos por toda parte: um estouro leva os vizinhos junto. Combo alto, pontos altos!",
+          map:[
+            "11E1111E11",
+            "2222222222",
+            "3E33EE33E3",
+            "4444444444",
+            "55E5555E55",
+            "aaaaaaaaaa"]},
+        { name:"O Anel", desc:"Um anel fechado com tesouro no centro. Entre por uma brecha e deixe a bolinha trabalhar por dentro.",
+          map:[
+            ".11111111.",
+            "12......21",
+            "13.a**a.31",
+            "14.a**a.41",
+            "15......51",
+            ".11111111.",
+            "..a.a.a.a."]},
+        { name:"A Espiral", desc:"A espiral guia a bolinha até o centro… ou a prende no caminho. Velocidade subindo!",
+          map:[
+            "1111111111",
+            "2........2",
+            "2.333333.2",
+            "2.3....3.2",
+            "2.3.bb.3.2",
+            "2.3....3.2",
+            "2.333333.2",
+            "2222222222"]},
+        { name:"Labirinto", desc:"Paredes de aço formam um labirinto. Só o laser e a bola de fogo atravessam sem pedir licença.",
+          map:[
+            "1X1111X111",
+            "1X1..1X1a1",
+            "111X111X11",
+            "a1X.11.X1a",
+            "11X1111X11",
+            "1X1a11a1X1",
+            "1111XX1111",
+            "bbbbbbbbbb"]},
+        { name:"Fortaleza Final", desc:"Tudo junto: aço, explosivos e blocos de 4 vidas. Use cada upgrade que aparecer. Boa sorte!",
+          map:[
+            "cXcEccEcXc",
+            "bbbbbbbbbb",
+            "aEaaXXaaEa",
+            "5555555555",
+            "4X44EE44X4",
+            "3333333333",
+            "2a2a2a2a2a",
+            "1111111111"]},
+        { name:"Ponte Suspensa", desc:"A ponte balança sobre o vazio. Acerte os cabos laterais e deixe a bolinha atravessar por cima.",
+          map:["1..1111..1", "11.2222.11", ".11....11.", "..333333..", ".a.a..a.a.", "4444444444", ".5.5..5.5."] },
+        { name:"Chuva de Estrelas", desc:"Blocos espalhados como chuva: a bolinha ricocheteia em ângulos malucos. Fique no meio e reaja rápido.",
+          map:["1..2..3..4", ".5..a..1..", "..2..3..a.", "a..4..5..1", ".3..*..2..", "4..5..a..3", "..1..2..4.", "5.a..3.a.5", "1111111111"] },
+        { name:"O Diamante", desc:"Um diamante lapidado com tesouro no centro. Quebre a ponta de baixo e entre brilhando.",
+          map:["....aa....", "...a11a...", "..122221..", ".12333321.", "1234**4321", ".12333321.", "..122221..", "...a11a...", "....aa...."] },
+        { name:"Torres Gêmeas", desc:"Duas torres reforçadas guardam a passagem. Derrube uma de cada vez — e cuidado com o aço no meio.",
+          map:["aa......aa", "a1a....a1a", "a1a.XX.a1a", "aaa....aaa", "222....222", "2*2.aa.2*2", "222....222", "3333333333"] },
+        { name:"A Serpente", desc:"A serpente ziguezagueia pela tela. Siga o corpo dela e não deixe a bolinha escapar nas curvas.",
+          map:["11111111..", "........11", "..22222222", "22........", "33333333..", "........33", "..aaaaaaaa", "aa........", "5555555555"] },
+        { name:"Arco-Íris Invertido", desc:"O arco se fecha sobre você. A bolinha presa lá dentro faz o trabalho — só não a deixe cair.",
+          map:["1111111111", ".22222222.", "..333333..", "...4444...", "....aa....", "...b..b...", "..5....5..", ".1......1.", "aaaaaaaaaa"] },
+        { name:"A Caverna", desc:"Paredes de aço protegem o tesouro da caverna. Entre pela boca de baixo e limpe tudo por dentro.",
+          map:["XX111111XX", "X1......1X", "X1.a**a.1X", "X1.aaaa.1X", "X1......1X", "XX222222XX", "..333333..", ".a.a..a.a."] },
+        { name:"O Relógio", desc:"O tempo está correndo: ponteiros reforçados no centro e a bolinha girando sem parar.",
+          map:["...1111...", ".11....11.", "1...aa...1", "1..a11a..1", "1...aa...1", ".11....11.", "...1111...", "..2.22.2..", ".aaaaaaaa."] },
+        { name:"A Borboleta", desc:"Asas coloridas e corpo reforçado. Quebre as pontas das asas para a bolinha entrar no meio.",
+          map:["11......11", "111....111", ".222..222.", "..22aa22..", "...aaaa...", "..33aa33..", ".333..333.", "444....444", "44......44", "5555555555"] },
+        { name:"Metade do Caminho", desc:"20 fases! A muralha comemora com aço, explosivos e blocos de 3 vidas. Você já é veterano.",
+          map:["bbbbbbbbbb", "bEbbXXbbEb", "aaaaaaaaaa", "aXa....aXa", "aXa.bb.aXa", "aaaaaaaaaa", "5555555555", "4a4a4a4a4a", "3333333333"] },
+        { name:"Labirinto Duplo", desc:"O labirinto voltou, agora com blocos de 3 vidas e explosivos escondidos nos corredores.",
+          map:["1X1111X111", "1X1bb1X1b1", "111X11X111", "b1X.11.X1b", "11X1EE1X11", "1X1b11b1X1", "1111XX1111", "bbbbbbbbbb", "a.a.a.a.a."] },
+        { name:"O Vulcão", desc:"O vulcão está em erupção: explosivos no topo e lava reforçada descendo pelas encostas.",
+          map:["....EE....", "...EbbE...", "..EbbbbE..", ".aa....aa.", "aa.5555.aa", "a..4444..a", "aa.3333.aa", ".aaaaaaaa.", "..bbbbbb.."] },
+        { name:"Cristais", desc:"Cristais pontudos por toda parte, com núcleo de 3 vidas. Mire nas pontas para abrir caminho.",
+          map:["..1....1..", ".111..111.", "1a11..11a1", ".111bb111.", "..1bbbb1..", ".111bb111.", "1a11..11a1", ".111..111.", "..a....a.."] },
+        { name:"A Galáxia", desc:"Uma galáxia em espiral com núcleo brilhante. Entre pelo braço certo e gire até o centro.",
+          map:["1...aa...1", ".1..bb..1.", "..1....1..", "...a**a...", "aa.*bb*.aa", "...a**a...", "..1....1..", ".1..bb..1.", "1...aa...1", "2222222222"] },
+        { name:"O Castelo", desc:"Torres, muralhas de aço e um portão explosivo. Invada o castelo e tome o salão central.",
+          map:["a.a.aa.a.a", "aaaaaaaaaa", "aXaaaaaaXa", "aa.bbbb.aa", "aa.bEEb.aa", "aaaaaaaaaa", ".X.aaaa.X.", "bbbbbbbbbb", "a.a.a.a.a."] },
+        { name:"A Teia", desc:"Fios de aço formam a teia e o tesouro está no centro. Não fique preso nos cantos!",
+          map:["X..1..1..X", ".X.2222.X.", "..X3333X..", "111XaaX111", "222X**X222", "111XaaX111", "..X3333X..", ".X.4444.X.", "X..5..5..X"] },
+        { name:"As Ondas", desc:"Ondas diagonais empurram a bolinha para os lados. Use as pontinhas da barra para corrigir a rota.",
+          map:["11..22..33", ".11..22..3", "44..55..aa", ".44..55..a", "bb..11..22", ".bb..11..2", "33..44..55", ".33..44..5", "aaaaaaaaaa"] },
+        { name:"Pirâmide Invertida", desc:"A pirâmide de cabeça para baixo, com base de 3 vidas. Derrube de baixo para cima, com paciência.",
+          map:["bbbbbbbbbb", ".aaaaaaaa.", "..555555..", "...4444...", "....bb....", "...3..3...", "..2....2..", ".1......1.", "E........E"] },
+        { name:"O Cofre", desc:"Um cofre de aço com tesouro reforçado dentro. Só há uma entrada: por baixo. Arrombe!",
+          map:["XXXXXXXXXX", "XbbbbbbbbX", "XbEbbbbEbX", "Xbb.**.bbX", "Xbb.**.bbX", "XbEbbbbEbX", "XbbbbbbbbX", ".aaaaaaaa.", "..555555.."] },
+        { name:"O Eclipse", desc:"30 fases! O eclipse traz os primeiros blocos de 4 vidas. A escuridão é só o começo do fim.",
+          map:["...cccc...", "..c1111c..", ".c1....1c.", "c1..bb..1c", "c1.bEEb.1c", "c1..bb..1c", ".c1....1c.", "..c1111c..", "...cccc...", "aaaaaaaaaa"] },
+        { name:"A Fornalha", desc:"Calor máximo: explosivos e blocos de 4 vidas em fileiras. Um estouro certo limpa meia tela.",
+          map:["cEcEcEcEcE", "bbbbbbbbbb", "bEbbXXbbEb", "aaaaaaaaaa", "aXa.bb.aXa", "5555555555", "4E44EE44E4", "3333333333", "2b2b2b2b2b"] },
+        { name:"O Abismo", desc:"Um abismo no meio da tela com coração explosivo. Não olhe para baixo — olhe para a bolinha.",
+          map:["11......11", "111....111", ".bbb..bbb.", "..b....b..", "...cEEc...", "..b....b..", ".bbb..bbb.", "111....111", "11..aa..11", "bbbbbbbbbb"] },
+        { name:"Dentes do Dragão", desc:"Fileiras de dentes afiados, cada vez mais duros. O dragão morde quem perde o ritmo.",
+          map:["a.a.a.a.a.", "aa.aa.aa.a", "aaa.aaa.aa", "bbbbbbbbbb", ".c.c..c.c.", "..c.cc.c..", "5555555555", "E4E4E4E4E4", "3333333333"] },
+        { name:"O Prisma", desc:"O prisma refrata tudo: casca de 4 vidas e núcleo brilhante. Quebre a casca com calma.",
+          map:["....cc....", "...c11c...", "..c1221c..", ".c123321c.", "c123**321c", ".c123321c.", "..c1221c..", "...c11c...", "....cc....", "bbbbbbbbbb"] },
+        { name:"Cidade Neon", desc:"Prédios neon com andares reforçados e uma passarela de aço. A cidade nunca dorme — você também não.",
+          map:["1..2..3..4", "11.22.33.4", "1a.2b.3a.4", "11.22.33.4", "aa.bb.aa.b", "aa.bb.aa.b", "XaXbXaXbXa", "5555555555", "E4E4E4E4E4", "bbbbbbbbbb"] },
+        { name:"A Armadilha", desc:"Uma caixa dentro da outra, com explosivos guardando o tesouro. Entre e saia vivo.",
+          map:["bbbbbbbbbb", "b..X..X..b", "b.XXXXXX.b", "b.aaaaaa.b", "b.aE**Ea.b", "b.aaaaaa.b", "b..bbbb..b", "bbbbbbbbbb", ".a.a..a.a."] },
+        { name:"A Tempestade", desc:"Raios explosivos, aço e blocos duros em todas as fileiras. Segure firme, a tempestade passa.",
+          map:["E1E2E3E4E5", "bbbbbbbbbb", "aXaXaaXaXa", "5555555555", "4b4b44b4b4", "3333333333", "2E22EE22E2", "bbbbbbbbbb", "c.c.c.c.c."] },
+        { name:"Muralha Suprema", desc:"A muralha das muralhas: fileira inteira de blocos de 4 vidas no topo. Laser aqui vale ouro.",
+          map:["cccccccccc", "cXccEEccXc", "bbbbbbbbbb", "bXbbbbbbXb", "aaaaaaaaaa", "aEaaXXaaEa", "5555555555", "4b4b4b4b4b", "3333333333"] },
+        { name:"Coração de Aço", desc:"O coração final pulsa com aço e blocos de 4 vidas. Uma fase para a lenda — e os explosivos embaixo ajudam.",
+          map:[".cc....cc.", "cXXc..cXXc", "cXccccccXc", ".cccccccc.", "..cbbbbc..", "...cbbc...", "....cc....", "..a....a..", ".bbb..bbb.", "EbEbEbEbEb"] },
+        { name:"Lenda Final", desc:"A fase 40. Tudo que você aprendeu, de uma vez: aço, explosivos e blocos de 4 vidas. Vira lenda, Felix!",
+          map:["cXcEccEcXc", "cccccccccc", "bEbbXXbbEb", "bbbbbbbbbb", "aXa.cc.aXa", "aEaaXXaaEa", "5555555555", "4c4c44c4c4", "3333333333", "2b2b2b2b2b", "1111111111"] }
+      ];
+
+      var ROW_COLORS = ["#f43f5e","#f97316","#facc15","#22c55e","#06b6d4","#8b5cf6","#ec4899","#38bdf8"];
+      var TYPE_COLORS = {
+        "1":"#f43f5e","2":"#f97316","3":"#eab308","4":"#22c55e","5":"#06b6d4",
+        "a":"#f59e0b","b":"#a855f7","c":"#e11d48","E":"#be123c","*":"#14b8a6","X":"#64748b"
+      };
+
+      /* ---------- Upgrades ---------- */
+      var POWERUPS = {
+        expand:{ sym:"↔", color:"#059669", title:"Barra maior",        desc:"A barra cresce por 20s",        msg:"↔ Barra maior!" },
+        shrink:{ sym:"→←",color:"#dc2626", title:"Barra menor",        desc:"Armadilha! A barra encolhe",    msg:"⚠ Barra menor! Desvia dessa!" },
+        multi: { sym:"●●",color:"#7c3aed", title:"Bolinhas duplicadas",desc:"Cada bolinha vira duas",        msg:"●● Bolinhas duplicadas!" },
+        laser: { sym:"⚡", color:"#ea580c", title:"Laser",              desc:"Atire nos blocos por 15s",      msg:"⚡ Laser! Espaço ou botão Atirar" },
+        fire:  { sym:"♨", color:"#dc2626", title:"Bola de fogo",       desc:"Atravessa os blocos por 8s",    msg:"♨ Bola de fogo! Atravessa tudo" },
+        slow:  { sym:"◔", color:"#0891b2", title:"Câmera lenta",       desc:"A bolinha desacelera por 10s",  msg:"◔ Câmera lenta" },
+        shield:{ sym:"⛨", color:"#2563eb", title:"Escudo",             desc:"Salva uma bolinha que cair",    msg:"⛨ Escudo ativado!" },
+        life:  { sym:"+1",color:"#db2777", title:"Vida extra",         desc:"Mais uma chance",               msg:"♥ Vida extra!" },
+        points:{ sym:"★", color:"#ca8a04", title:"Bônus",              desc:"+250 pontos na hora",           msg:"★ +250 pontos!" }
+      };
+      var DROP_TABLE = ["expand","expand","multi","multi","laser","laser","fire","slow","shield","points","points","shrink","life"];
+      var legend = $("legend");
+      Object.keys(POWERUPS).forEach(function(k){
+        var p = POWERUPS[k];
+        var d = document.createElement("div");
+        d.className = "legend-item";
+        d.innerHTML = '<i class="capsule" style="background:'+p.color+'">'+p.sym+'</i><div><b>'+p.title+'</b><span>'+p.desc+'</span></div>';
+        legend.appendChild(d);
+      });
+
+      /* ---------- Estado ---------- */
+      var state = "menu"; // menu | ready | playing | paused | levelclear | gameover | victory
+      var level = 1, cycle = 0, score = 0, best = 0, lives = 3, combo = 0;
+      var bricks = [], balls = [], bullets = [], drops = [], particles = [], floaters = [];
+      var totalBreakable = 0, shake = 0, time = 0, lastShot = 0, firingHeld = false;
+      var completed = {};
+      var maxUnlocked = 1; // próxima fase só abre ao concluir a anterior
+      var paddle = { x:W/2, y:H-56, w:112, baseW:112, h:16, targetX:W/2 };
+      var fx = { laser:0, fire:0, slow:0, size:0, sizeMode:0, shield:false };
+      var keys = {};
+      var soundOn = true, audioCtx = null;
+
+      /* ---------- Som (sintetizado) ---------- */
+      function beep(freq, dur, type, vol){
+        if(!soundOn) return;
+        try{
+          if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+          if(audioCtx.state === "suspended") audioCtx.resume();
+          var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = type || "square"; o.frequency.value = freq;
+          g.gain.setValueAtTime(vol || 0.05, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + dur);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(); o.stop(audioCtx.currentTime + dur);
+        }catch(e){}
+      }
+      function sfx(name){
+        if(name==="brick") beep(520 + Math.min(combo,12)*45, .07, "square", .045);
+        else if(name==="hard") beep(220, .06, "square", .04);
+        else if(name==="steel") beep(1250, .09, "triangle", .05);
+        else if(name==="paddle") beep(300, .06, "sine", .06);
+        else if(name==="wall") beep(240, .05, "sine", .035);
+        else if(name==="power"){ beep(660,.09,"sine",.06); setTimeout(function(){beep(990,.12,"sine",.06);},80); }
+        else if(name==="bad") beep(160, .22, "sawtooth", .05);
+        else if(name==="boom"){ beep(90, .3, "sawtooth", .09); beep(55, .4, "triangle", .09); }
+        else if(name==="shoot") beep(1400, .06, "sawtooth", .025);
+        else if(name==="lose"){ beep(392,.16,"sine",.06); setTimeout(function(){beep(262,.28,"sine",.06);},150); }
+        else if(name==="win"){ [523,659,784,1046].forEach(function(f,i){ setTimeout(function(){beep(f,.18,"sine",.06);}, i*120); }); }
+      }
+
+      /* ---------- Construção da fase ---------- */
+      var COLS = 10, BW = 54, BH = 25, GAP = 4, OX = (W - (COLS*BW + (COLS-1)*GAP))/2, OY = 92;
+      function buildLevel(n){
+        var def = LEVELS[(n-1) % LEVELS.length];
+        bricks = []; bullets = []; drops = []; particles = []; floaters = [];
+        totalBreakable = 0;
+        def.map.forEach(function(row, r){
+          for(var c=0;c<row.length && c<COLS;c++){
+            var ch = row[c];
+            if(ch === "." || ch === " ") continue;
+            var hp = 1, steel = false, boom = false, guaranteed = false;
+            if(ch==="a") hp = 2; else if(ch==="b") hp = 3; else if(ch==="c") hp = 4;
+            else if(ch==="X"){ steel = true; hp = Infinity; }
+            else if(ch==="E") boom = true;
+            else if(ch==="*") guaranteed = true;
+            if(!steel) totalBreakable++;
+            bricks.push({
+              x: OX + c*(BW+GAP), y: OY + r*(BH+GAP), w:BW, h:BH,
+              ch:ch, hp:hp, maxHp:hp, steel:steel, boom:boom, guaranteed:guaranteed,
+              color: TYPE_COLORS[ch] || ROW_COLORS[r % ROW_COLORS.length],
+              alive:true, flash:0, fireCd:0
+            });
+          }
+        });
+        fx = { laser:0, fire:0, slow:0, size:0, sizeMode:0, shield:false };
+        paddle.baseW = Math.max(88, Math.round(116 - (level-1)*0.55 - cycle*6));
+        paddle.w = paddle.baseW; paddle.x = W/2; paddle.targetX = W/2;
+        combo = 0;
+        resetBall();
+        updateHUD(); updateSide(); renderEffects();
+      }
+      function ballSpeed(){
+        var base = 390 + (level-1)*7.5 + cycle*55; // dificuldade gradual nas 40 fases
+        return fx.slow > 0 ? base*0.62 : base;
+      }
+      function resetBall(){
+        balls = [{ x:paddle.x, y:paddle.y-16, vx:0, vy:0, r:9, stuck:true }];
+      }
+      function launch(){
+        var launched = false;
+        balls.forEach(function(b){
+          if(b.stuck){
+            var ang = (-90 + (Math.random()*36-18)) * Math.PI/180;
+            var sp = ballSpeed();
+            b.vx = Math.cos(ang)*sp; b.vy = Math.sin(ang)*sp; b.stuck = false;
+            launched = true;
+          }
+        });
+        if(launched){ state = "playing"; $("hint").hidden = true; sfx("paddle"); }
+      }
+
+      /* ---------- HUD / telas ---------- */
+      function hearts(){ var s=""; for(var i=0;i<Math.max(lives,0);i++) s+="♥"; return s || "—"; }
+      function updateHUD(){
+        $("score").textContent = score.toLocaleString("pt-BR");
+        $("levelNum").textContent = level + "/40" + (cycle>0 ? " ·+"+cycle : "");
+        $("lives").textContent = hearts();
+        $("combo").textContent = "×" + (1 + Math.floor(combo/4));
+        var left = bricks.filter(function(b){ return b.alive && !b.steel; }).length;
+        $("bricksLeft").textContent = left + " blocos";
+        $("levelLabel").textContent = "Fase " + level;
+        var done = totalBreakable ? (totalBreakable-left)/totalBreakable : 0;
+        $("progressBar").style.width = Math.round(done*100) + "%";
+        if(score > best){ best = score; $("best").textContent = best.toLocaleString("pt-BR"); }
+      }
+      function updateSide(){
+        var def = LEVELS[(level-1)%LEVELS.length];
+        $("sideLevelName").textContent = "Fase " + level + " — " + def.name + (cycle>0 ? " (volta "+(cycle+1)+", mais rápido!)" : "");
+        $("sideLevelDesc").textContent = def.desc;
+        var grid = $("levelGrid"); grid.innerHTML = "";
+        for(var i=1;i<=40;i++){
+          (function(i){
+            var b = document.createElement("button");
+            b.type = "button";
+            var locked = i > maxUnlocked;
+            b.innerHTML = i + '<span class="mark">' + (locked ? "🔒" : (completed[i] ? "✓" : "&nbsp;")) + "</span>";
+            if(locked){
+              b.className = "locked"; b.disabled = true;
+              b.title = "Bloqueada — conclua a fase " + (i-1) + " para liberar";
+              b.setAttribute("aria-label","Fase "+i+" bloqueada. Conclua a fase "+(i-1)+" para liberar.");
+            } else {
+              b.setAttribute("aria-label","Ir para a fase "+i+" — "+LEVELS[i-1].name);
+              if(i===level) b.className = "current";
+              else if(completed[i]) b.className = "done";
+            }
+            b.addEventListener("click", function(){
+              if(i > maxUnlocked){ toast("🔒 Conclua a fase " + (i-1) + " para liberar a " + i); return; }
+              level = i; cycle = 0; lives = Math.max(lives,3);
+              buildLevel(level); showReady();
+              toast("Fase " + level + " — " + LEVELS[level-1].name);
+            });
+            grid.appendChild(b);
+          })(i);
+        }
+        updateUnlockInfo();
+      }
+      function updateUnlockInfo(){
+        var done = Object.keys(completed).length;
+        var el = $("unlockInfo");
+        if(!el) return;
+        el.textContent = "Progresso: " + done + " de 40 fases concluídas · desbloqueado até a fase " + maxUnlocked + "." +
+          (maxUnlocked < 40 ? " Conclua a fase " + maxUnlocked + " para liberar a " + (maxUnlocked+1) + "." : " Todas as fases liberadas! 🏆");
+      }
+      var toastTimer = null;
+      function toast(msg){
+        var t = $("toast"); t.textContent = msg; t.classList.add("show");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function(){ t.classList.remove("show"); }, 2100);
+      }
+      function showOverlay(kicker, title, text, btn){
+        $("ovKicker").textContent = kicker;
+        $("ovTitle").textContent = title;
+        $("ovText").textContent = text;
+        $("ovBtn").textContent = btn;
+        $("ovCredits").hidden = true;
+        $("overlay").hidden = false;
+        $("hint").hidden = true;
+      }
+      function showReady(){
+        state = "ready";
+        $("overlay").hidden = true;
+        $("hint").hidden = false;
+        $("pauseBtn").textContent = "⏸ Pausar";
+      }
+      function renderEffects(){
+        var box = $("effects"); box.innerHTML = "";
+        function chip(txt, bad){
+          var s = document.createElement("span");
+          s.className = "chip" + (bad ? " bad" : ""); s.textContent = txt; box.appendChild(s);
+        }
+        if(fx.laser>0) chip("⚡ Laser " + Math.ceil(fx.laser) + "s");
+        if(fx.fire>0) chip("♨ Bola de fogo " + Math.ceil(fx.fire) + "s");
+        if(fx.slow>0) chip("◔ Câmera lenta " + Math.ceil(fx.slow) + "s");
+        if(fx.size>0 && fx.sizeMode>0) chip("↔ Barra maior " + Math.ceil(fx.size) + "s");
+        if(fx.size>0 && fx.sizeMode<0) chip("→← Barra menor " + Math.ceil(fx.size) + "s", true);
+        if(fx.shield) chip("⛨ Escudo pronto");
+        if(balls.length>1) chip("● " + balls.length + " bolinhas");
+        $("fireBtn").disabled = !(fx.laser>0 && (state==="playing"||state==="ready"));
+      }
+
+      /* ---------- Power-ups ---------- */
+      function maybeDrop(brick){
+        var chance = brick.guaranteed ? 1 : (brick.boom ? 0.10 : Math.max(0.10, 0.16 - (level-1)*0.0015));
+        if(Math.random() > chance) return;
+        var kind = DROP_TABLE[Math.floor(Math.random()*DROP_TABLE.length)];
+        if(kind==="life" && lives>=6) kind = "points";
+        drops.push({ x:brick.x+brick.w/2, y:brick.y+brick.h/2, vy:165, kind:kind, t:0 });
+      }
+      function applyPower(kind){
+        var p = POWERUPS[kind];
+        toast(p.msg);
+        if(kind==="expand"){ fx.sizeMode=1; fx.size=20; paddle.w=paddle.baseW+56; sfx("power"); }
+        else if(kind==="shrink"){ fx.sizeMode=-1; fx.size=14; paddle.w=Math.max(56, paddle.baseW-44); sfx("bad"); }
+        else if(kind==="multi"){
+          var add = [];
+          balls.forEach(function(b){
+            if(balls.length + add.length >= 8) return;
+            var sp = Math.hypot(b.vx,b.vy) || ballSpeed();
+            var ang = Math.atan2(b.vy,b.vx) + (Math.random()<.5?-0.55:0.55);
+            add.push({ x:b.x, y:b.y, vx:Math.cos(ang)*sp, vy:Math.sin(ang)*sp, r:b.r, stuck:false });
+            if(b.stuck){ b.stuck=false; b.vx=sp*0.35; b.vy=-sp*0.94; }
+          });
+          balls = balls.concat(add);
+          if(state==="ready") state="playing";
+          $("hint").hidden = true;
+          sfx("power");
+        }
+        else if(kind==="laser"){ fx.laser = 15; sfx("power"); }
+        else if(kind==="fire"){ fx.fire = 8; sfx("power"); }
+        else if(kind==="slow"){ fx.slow = 10; rescaleBalls(); sfx("power"); }
+        else if(kind==="shield"){ fx.shield = true; sfx("power"); }
+        else if(kind==="life"){ lives = Math.min(lives+1, 6); sfx("power"); }
+        else if(kind==="points"){ score += 250; floater(paddle.x, paddle.y-34, "+250", "#facc15"); sfx("power"); }
+        updateHUD(); renderEffects();
+      }
+      function rescaleBalls(){
+        var sp = ballSpeed();
+        balls.forEach(function(b){
+          if(b.stuck) return;
+          var cur = Math.hypot(b.vx,b.vy) || 1;
+          b.vx = b.vx/cur*sp; b.vy = b.vy/cur*sp;
+        });
+      }
+      function floater(x,y,txt,color){ floaters.push({x:x,y:y,txt:txt,color:color,t:0}); }
+      function burst(x,y,color,n){
+        for(var i=0;i<(n||14);i++){
+          var a = Math.random()*Math.PI*2, s = 60+Math.random()*240;
+          particles.push({ x:x, y:y, vx:Math.cos(a)*s, vy:Math.sin(a)*s-40, t:0, life:.45+Math.random()*.4, color:color, r:2+Math.random()*3.5 });
+        }
+      }
+
+      /* ---------- Dano em bloco ---------- */
+      function damageBrick(brick, dmg, byExplosion){
+        if(!brick.alive || brick.steel) return;
+        brick.hp -= dmg; brick.flash = 1;
+        if(brick.hp > 0){ sfx("hard"); combo++; updateHUD(); return; }
+        brick.alive = false;
+        combo++;
+        var mult = 1 + Math.floor(combo/4);
+        var pts = (brick.boom ? 30 : 10 + (brick.maxHp-1)*15) * mult;
+        score += pts;
+        floater(brick.x+brick.w/2, brick.y, "+"+pts, "#ffffff");
+        burst(brick.x+brick.w/2, brick.y+brick.h/2, brick.color, brick.boom?30:14);
+        if(brick.boom){
+          sfx("boom"); shake = Math.min(shake+7, 12);
+          var cx = brick.x+brick.w/2, cy = brick.y+brick.h/2;
+          bricks.slice().forEach(function(other){
+            if(other!==brick && other.alive && !other.steel){
+              var dx = (other.x+other.w/2)-cx, dy = (other.y+other.h/2)-cy;
+              if(Math.abs(dx) <= BW+GAP+2 && Math.abs(dy) <= BH+GAP+2){
+                damageBrick(other, 99, true);
+              }
+            }
+          });
+        } else sfx("brick");
+        if(!byExplosion) maybeDrop(brick);
+        updateHUD();
+        checkLevelClear();
+      }
+      function checkLevelClear(){
+        if(state!=="playing" && state!=="ready") return;
+        var left = bricks.some(function(b){ return b.alive && !b.steel; });
+        if(left) return;
+        completed[level] = true;
+        if(level < 40) maxUnlocked = Math.max(maxUnlocked, level+1);
+        var bonus = 200 + level*10 + lives*50;
+        var milestone = (level % 10 === 0 && level < 40);
+        if(milestone) lives = Math.min(lives+1, 6);
+        score += bonus;
+        sfx("win"); updateHUD(); updateSide();
+        if(level === 40 && cycle === 0){
+          state = "victory";
+          showOverlay("Você zerou o jogo!", "🏆 Lenda Final destruída!",
+            "Pontuação final: " + score.toLocaleString("pt-BR") + " pontos (bônus de fase +" + bonus + "). Você concluiu as 40 fases em sequência, sem pular nenhuma. Quer continuar? A próxima volta é mais rápida, com a barra um pouco menor.",
+            "▶ Continuar — volta 2, mais difícil");
+          $("ovCredits").hidden = false;
+        } else {
+          state = "levelclear";
+          var next = level === 40 ? 1 : level+1;
+          showOverlay("Fase " + level + " completa!", "🎉 Muito bem!",
+            "Bônus de +" + bonus + " pontos." + (milestone ? " Marco de " + level + " fases: +1 vida! ♥" : "") + " Fase " + next + " desbloqueada: " + LEVELS[next-1].name + ". " + LEVELS[next-1].desc,
+            "▶ Fase " + next);
+        }
+        renderEffects();
+      }
+      function loseBall(ball){
+        balls = balls.filter(function(b){ return b!==ball; });
+        if(balls.length) { renderEffects(); return; }
+        lives--; combo = 0; sfx("lose"); shake = 10;
+        fx.laser = 0; fx.fire = 0; fx.slow = 0; fx.size = 0; fx.sizeMode = 0; paddle.w = paddle.baseW;
+        bullets = []; drops = [];
+        updateHUD(); renderEffects();
+        if(lives < 0){
+          state = "gameover";
+          showOverlay("Fim de jogo", "💥 A bolinha caiu…",
+            "Você chegou à Fase " + level + " (" + LEVELS[level-1].name + ") com " + score.toLocaleString("pt-BR") + " pontos. Recorde da sessão: " + best.toLocaleString("pt-BR") + ". Seu progresso continua desbloqueado até a fase " + maxUnlocked + " — é só tocar no número dela para continuar de lá.",
+            "↻ Jogar de novo");
+        } else {
+          toast(lives===0 ? "Última vida! Concentração total!" : "Bolinha perdida! Restam " + lives + (lives===1?" vida":" vidas"));
+          resetBall(); showReady();
+        }
+      }
+
+      /* ---------- Tiro ---------- */
+      function shoot(){
+        if(fx.laser<=0 || (state!=="playing" && state!=="ready")) return;
+        var now = performance.now();
+        if(now - lastShot < 190) return;
+        lastShot = now;
+        bullets.push({ x:paddle.x-paddle.w/2+12, y:paddle.y-8, vy:-720 });
+        bullets.push({ x:paddle.x+paddle.w/2-12, y:paddle.y-8, vy:-720 });
+        sfx("shoot");
+      }
+
+      /* ---------- Atualização ---------- */
+      var fxTick = 0;
+      function update(dt){
+        time += dt;
+        // barra: teclado + suavização rumo ao alvo (mouse/toque)
+        var dir = (keys.ArrowRight||keys.d?1:0) - (keys.ArrowLeft||keys.a?1:0);
+        if(dir) paddle.targetX += dir * 640 * dt;
+        paddle.targetX = Math.max(paddle.w/2+4, Math.min(W-paddle.w/2-4, paddle.targetX));
+        paddle.x += (paddle.targetX - paddle.x) * Math.min(1, dt*22);
+        paddle.x = Math.max(paddle.w/2+4, Math.min(W-paddle.w/2-4, paddle.x));
+
+        // timers de efeito
+        var hadSlow = fx.slow>0;
+        ["laser","fire","slow","size"].forEach(function(k){ if(fx[k]>0) fx[k]=Math.max(0,fx[k]-dt); });
+        if(hadSlow && fx.slow===0) rescaleBalls();
+        if(fx.size===0 && fx.sizeMode!==0){ fx.sizeMode=0; paddle.w=paddle.baseW; }
+        fxTick += dt;
+        if(fxTick > 0.25){ fxTick = 0; renderEffects(); }
+        if(firingHeld) shoot();
+
+        // bolinhas presas acompanham a barra
+        balls.forEach(function(b){ if(b.stuck){ b.x=paddle.x; b.y=paddle.y-16; } });
+        if(state!=="playing") { updateFx(dt); return; }
+
+        // bolinhas (subpassos para não atravessar blocos)
+        var steps = 4, sdt = dt/steps;
+        for(var s=0;s<steps;s++){
+          balls.slice().forEach(function(b){
+            if(b.stuck) return;
+            var px = b.x, py = b.y;
+            b.x += b.vx*sdt; b.y += b.vy*sdt;
+            if(b.x < b.r+4){ b.x=b.r+4; b.vx=Math.abs(b.vx); sfx("wall"); }
+            if(b.x > W-b.r-4){ b.x=W-b.r-4; b.vx=-Math.abs(b.vx); sfx("wall"); }
+            if(b.y < b.r+4){ b.y=b.r+4; b.vy=Math.abs(b.vy); sfx("wall"); }
+            // escudo
+            if(fx.shield && b.vy>0 && b.y > H-26){
+              b.y = H-26; b.vy = -Math.abs(b.vy); fx.shield=false;
+              toast("⛨ O escudo salvou a bolinha!"); sfx("power"); renderEffects();
+            }
+            if(b.y - b.r > H+10){ loseBall(b); return; }
+            // barra
+            if(b.vy>0 && b.y+b.r >= paddle.y && b.y-b.r <= paddle.y+paddle.h &&
+               b.x >= paddle.x-paddle.w/2-b.r*0.4 && b.x <= paddle.x+paddle.w/2+b.r*0.4){
+              var rel = Math.max(-1, Math.min(1, (b.x-paddle.x)/(paddle.w/2)));
+              var ang = (-90 + rel*62) * Math.PI/180;
+              var sp = ballSpeed();
+              b.vx = Math.cos(ang)*sp; b.vy = Math.sin(ang)*sp;
+              b.y = paddle.y - b.r - 1;
+              combo = 0; updateHUD(); sfx("paddle");
+            }
+            // blocos
+            for(var i=0;i<bricks.length;i++){
+              var br = bricks[i];
+              if(!br.alive) continue;
+              var nx = Math.max(br.x, Math.min(b.x, br.x+br.w));
+              var ny = Math.max(br.y, Math.min(b.y, br.y+br.h));
+              var dx = b.x-nx, dy = b.y-ny;
+              if(dx*dx+dy*dy > b.r*b.r) continue;
+              if(br.steel){
+                reflect(b, br, px, py); sfx("steel"); br.flash = 1; break;
+              }
+              if(fx.fire>0){
+                if(br.fireCd<=0){ br.fireCd = 0.35; damageBrick(br, 2, false); }
+                continue;
+              }
+              reflect(b, br, px, py);
+              damageBrick(br, 1, false);
+              break;
+            }
+          });
+          if(state!=="playing") break;
+        }
+        bricks.forEach(function(br){ if(br.fireCd>0) br.fireCd-=dt; if(br.flash>0) br.flash=Math.max(0,br.flash-dt*5); });
+
+        // tiros
+        bullets = bullets.filter(function(bl){
+          bl.y += bl.vy*dt;
+          if(bl.y < -14) return false;
+          for(var i=0;i<bricks.length;i++){
+            var br = bricks[i];
+            if(!br.alive) continue;
+            if(bl.x>=br.x && bl.x<=br.x+br.w && bl.y>=br.y && bl.y<=br.y+br.h+10){
+              if(br.steel){ sfx("steel"); br.flash=1; }
+              else damageBrick(br, 1, false);
+              return false;
+            }
+          }
+          return true;
+        });
+
+        // cápsulas caindo
+        drops = drops.filter(function(d){
+          d.t += dt; d.y += d.vy*dt;
+          d.x += Math.sin(d.t*4)*18*dt;
+          if(d.y > H+20) return false;
+          if(d.y+12 >= paddle.y && d.y-12 <= paddle.y+paddle.h &&
+             d.x >= paddle.x-paddle.w/2-14 && d.x <= paddle.x+paddle.w/2+14){
+            applyPower(d.kind);
+            return false;
+          }
+          return true;
+        });
+        updateFx(dt);
+      }
+      function reflect(b, br, px, py){
+        var fromLeft = px + b.r <= br.x + 2, fromRight = px - b.r >= br.x + br.w - 2;
+        var fromTop = py + b.r <= br.y + 2, fromBottom = py - b.r >= br.y + br.h - 2;
+        if(fromLeft || fromRight) b.vx = -b.vx;
+        else if(fromTop || fromBottom) b.vy = -b.vy;
+        else {
+          var ol = Math.min(Math.abs(b.x-br.x), Math.abs(b.x-(br.x+br.w)));
+          var ot = Math.min(Math.abs(b.y-br.y), Math.abs(b.y-(br.y+br.h)));
+          if(ol < ot) b.vx = -b.vx; else b.vy = -b.vy;
+        }
+        // evita trajetória quase horizontal infinita
+        var sp = Math.hypot(b.vx,b.vy) || ballSpeed();
+        if(Math.abs(b.vy) < sp*0.22){
+          b.vy = (b.vy<0?-1:1)*sp*0.22;
+          b.vx = (b.vx<0?-1:1)*Math.sqrt(Math.max(sp*sp-b.vy*b.vy,0));
+        }
+      }
+      function updateFx(dt){
+        particles = particles.filter(function(p){
+          p.t += dt; p.x += p.vx*dt; p.y += p.vy*dt; p.vy += 520*dt;
+          return p.t < p.life;
+        });
+        floaters = floaters.filter(function(f){ f.t += dt; f.y -= 46*dt; return f.t < 0.9; });
+        if(shake>0) shake = Math.max(0, shake - dt*26);
+      }
+
+      /* ---------- Desenho ---------- */
+      function rr(x,y,w,h,r){
+        ctx.beginPath();
+        ctx.moveTo(x+r,y); ctx.arcTo(x+w,y,x+w,y+h,r); ctx.arcTo(x+w,y+h,x,y+h,r);
+        ctx.arcTo(x,y+h,x,y,r); ctx.arcTo(x,y,x+w,y,r); ctx.closePath();
+      }
+      function shade(hex, amt){
+        var n = parseInt(hex.slice(1),16);
+        var r = Math.max(0,Math.min(255,(n>>16)+amt));
+        var g = Math.max(0,Math.min(255,((n>>8)&255)+amt));
+        var b = Math.max(0,Math.min(255,(n&255)+amt));
+        return "rgb("+r+","+g+","+b+")";
+      }
+      function draw(){
+        ctx.save();
+        if(shake>0) ctx.translate((Math.random()-.5)*shake, (Math.random()-.5)*shake);
+        var bg = ctx.createLinearGradient(0,0,0,H);
+        bg.addColorStop(0,"#0d1330"); bg.addColorStop(.6,"#0a0f24"); bg.addColorStop(1,"#120a2e");
+        ctx.fillStyle = bg; ctx.fillRect(-14,-14,W+28,H+28);
+        // estrelas / grade
+        ctx.fillStyle = "rgba(255,255,255,.16)";
+        for(var i=0;i<70;i++){
+          var sx = (i*97.3)%W, sy = (i*61.7 + (time*9)%H)%H;
+          ctx.fillRect(sx, sy, 2, 2);
+        }
+        ctx.strokeStyle = "rgba(120,140,255,.14)"; ctx.lineWidth = 3;
+        ctx.strokeRect(2,2,W-4,H-4);
+        // nome da fase no fundo
+        ctx.fillStyle = "rgba(255,255,255,.05)";
+        ctx.font = "900 92px 'Arial Black', sans-serif"; ctx.textAlign = "center";
+        ctx.fillText(String(level).padStart(2,"0"), W/2, H/2+120);
+
+        // escudo
+        if(fx.shield){
+          ctx.fillStyle = "rgba(56,189,248,"+(0.5+Math.sin(time*6)*0.2)+")";
+          rr(8, H-22, W-16, 7, 4); ctx.fill();
+        }
+
+        // blocos
+        bricks.forEach(function(br){
+          if(!br.alive) return;
+          var g = ctx.createLinearGradient(br.x,br.y,br.x,br.y+br.h);
+          g.addColorStop(0, shade(br.color, 55)); g.addColorStop(.5, br.color); g.addColorStop(1, shade(br.color,-45));
+          rr(br.x,br.y,br.w,br.h,6); ctx.fillStyle = g; ctx.fill();
+          ctx.strokeStyle = "rgba(0,0,0,.35)"; ctx.lineWidth = 1; ctx.stroke();
+          ctx.fillStyle = "rgba(255,255,255,.28)";
+          rr(br.x+3,br.y+3,br.w-6,7,4); ctx.fill();
+          if(br.flash>0){
+            ctx.fillStyle = "rgba(255,255,255,"+(br.flash*0.55)+")";
+            rr(br.x,br.y,br.w,br.h,6); ctx.fill();
+          }
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          if(br.steel){
+            ctx.fillStyle = "rgba(15,23,42,.65)";
+            [[8,7],[br.w-8,7],[8,br.h-7],[br.w-8,br.h-7]].forEach(function(p){
+              ctx.beginPath(); ctx.arc(br.x+p[0],br.y+p[1],2.6,0,7); ctx.fill();
+            });
+          } else if(br.boom){
+            ctx.font = "900 15px system-ui, sans-serif"; ctx.fillStyle = "#fff";
+            ctx.fillText("✹", br.x+br.w/2, br.y+br.h/2+1);
+          } else if(br.guaranteed){
+            ctx.font = "900 14px system-ui, sans-serif"; ctx.fillStyle = "#fff";
+            ctx.fillText("★", br.x+br.w/2, br.y+br.h/2+1);
+          } else if(br.maxHp>1){
+            ctx.fillStyle = "rgba(255,255,255,.92)";
+            for(var k=0;k<br.hp;k++){
+              ctx.beginPath();
+              ctx.arc(br.x+br.w/2+(k-(br.hp-1)/2)*11, br.y+br.h/2, 3.2, 0, 7); ctx.fill();
+            }
+            if(br.hp<br.maxHp){ // rachadura
+              ctx.strokeStyle = "rgba(0,0,0,.5)"; ctx.lineWidth = 1.6;
+              ctx.beginPath();
+              ctx.moveTo(br.x+10,br.y+3); ctx.lineTo(br.x+br.w/2,br.y+br.h/2); ctx.lineTo(br.x+br.w-12,br.y+br.h-3);
+              ctx.stroke();
+            }
+          }
+        });
+
+        // cápsulas
+        drops.forEach(function(d){
+          var p = POWERUPS[d.kind];
+          ctx.save(); ctx.translate(d.x,d.y);
+          ctx.shadowColor = p.color; ctx.shadowBlur = 14;
+          var g = ctx.createLinearGradient(0,-13,0,13);
+          g.addColorStop(0, shade(p.color,60)); g.addColorStop(1, shade(p.color,-40));
+          rr(-21,-13,42,26,13); ctx.fillStyle = g; ctx.fill();
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = "rgba(255,255,255,.75)"; ctx.lineWidth = 2; ctx.stroke();
+          ctx.fillStyle = "#fff"; ctx.font = "900 14px system-ui, sans-serif";
+          ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText(p.sym, 0, 1);
+          ctx.restore();
+        });
+
+        // tiros
+        bullets.forEach(function(bl){
+          ctx.save();
+          ctx.shadowColor = "#fb923c"; ctx.shadowBlur = 12;
+          ctx.fillStyle = "#fdba74"; rr(bl.x-3, bl.y-12, 6, 16, 3); ctx.fill();
+          ctx.fillStyle = "#fff7ed"; rr(bl.x-1.5, bl.y-12, 3, 10, 2); ctx.fill();
+          ctx.restore();
+        });
+
+        // barra
+        var pg = ctx.createLinearGradient(paddle.x-paddle.w/2,0,paddle.x+paddle.w/2,0);
+        pg.addColorStop(0,"#db2777"); pg.addColorStop(.5,"#8b5cf6"); pg.addColorStop(1,"#0891b2");
+        ctx.save();
+        ctx.shadowColor = "rgba(139,92,246,.8)"; ctx.shadowBlur = 16;
+        rr(paddle.x-paddle.w/2, paddle.y, paddle.w, paddle.h, 9);
+        ctx.fillStyle = pg; ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = "rgba(255,255,255,.35)";
+        rr(paddle.x-paddle.w/2+5, paddle.y+3, paddle.w-10, 5, 3); ctx.fill();
+        if(fx.laser>0){ // canhões
+          [-1,1].forEach(function(s){
+            var cx = paddle.x + s*(paddle.w/2-12);
+            ctx.fillStyle = "#f97316"; rr(cx-5, paddle.y-13, 10, 15, 3); ctx.fill();
+            ctx.fillStyle = "#fff7ed"; ctx.beginPath(); ctx.arc(cx, paddle.y-13, 3, 0, 7); ctx.fill();
+          });
+        }
+
+        // bolinhas
+        balls.forEach(function(b){
+          ctx.save();
+          ctx.shadowColor = fx.fire>0 ? "#f97316" : "#e0f2fe";
+          ctx.shadowBlur = fx.fire>0 ? 26 : 14;
+          var g = ctx.createRadialGradient(b.x-3,b.y-4,1,b.x,b.y,b.r+2);
+          if(fx.fire>0){ g.addColorStop(0,"#fff7ed"); g.addColorStop(.45,"#fb923c"); g.addColorStop(1,"#dc2626"); }
+          else { g.addColorStop(0,"#ffffff"); g.addColorStop(.55,"#bae6fd"); g.addColorStop(1,"#38bdf8"); }
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(b.x,b.y,b.r,0,7); ctx.fill();
+          ctx.restore();
+          if(fx.fire>0 && !b.stuck && Math.random()<.7)
+            particles.push({x:b.x+(Math.random()-.5)*8,y:b.y+(Math.random()-.5)*8,vx:0,vy:60,t:0,life:.3,color:"#fb923c",r:3});
+        });
+
+        // partículas e textos
+        particles.forEach(function(p){
+          ctx.globalAlpha = Math.max(0, 1-p.t/p.life);
+          ctx.fillStyle = p.color;
+          ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill();
+        });
+        ctx.globalAlpha = 1;
+        floaters.forEach(function(f){
+          ctx.globalAlpha = Math.max(0, 1-f.t/0.9);
+          ctx.font = "800 16px system-ui, sans-serif"; ctx.textAlign = "center";
+          ctx.fillStyle = f.color; ctx.fillText(f.txt, f.x, f.y);
+        });
+        ctx.globalAlpha = 1;
+        ctx.restore();
+      }
+
+      /* ---------- Loop ---------- */
+      var last = performance.now();
+      function frame(now){
+        var dt = Math.min((now-last)/1000, 0.033);
+        last = now;
+        if(state==="playing" || state==="ready") update(dt);
+        else { time += dt; updateFx(dt); }
+        draw();
+        requestAnimationFrame(frame);
+      }
+
+      /* ---------- Controles ---------- */
+      function pointerX(e){
+        var rect = canvas.getBoundingClientRect();
+        return (e.clientX - rect.left) / rect.width * W;
+      }
+      stage.addEventListener("pointermove", function(e){
+        if(state==="playing" || state==="ready") paddle.targetX = pointerX(e);
+      });
+      stage.addEventListener("pointerdown", function(e){
+        if(e.target.closest("button")) return;
+        if(state==="ready"){ paddle.targetX = pointerX(e); launch(); }
+        else if(state==="playing"){ paddle.targetX = pointerX(e); firingHeld = true; shoot(); }
+      });
+      window.addEventListener("pointerup", function(){ firingHeld = false; });
+      stage.addEventListener("touchmove", function(e){ e.preventDefault(); }, { passive:false });
+
+      document.addEventListener("keydown", function(e){
+        var k = e.key.length===1 ? e.key.toLowerCase() : e.key;
+        keys[k] = true;
+        if(["ArrowLeft","ArrowRight"," "].indexOf(e.key)>=0) e.preventDefault();
+        if(e.key===" "){
+          if(state==="ready") launch();
+          else if(state==="playing"){ firingHeld = true; shoot(); }
+          else if(state==="menu"||state==="levelclear"||state==="gameover"||state==="victory") ovAction();
+        }
+        if(k==="p") togglePause();
+      });
+      document.addEventListener("keyup", function(e){
+        var k = e.key.length===1 ? e.key.toLowerCase() : e.key;
+        keys[k] = false;
+        if(e.key===" ") firingHeld = false;
+      });
+      document.addEventListener("visibilitychange", function(){
+        if(document.hidden && state==="playing") togglePause(true);
+      });
+
+      function togglePause(force){
+        if(state==="playing" || state==="ready"){
+          state = "paused";
+          showOverlay("Pausado","⏸ Pausa","Respire. A bolinha espera por você exatamente onde parou.","▶ Continuar");
+          $("pauseBtn").textContent = "▶ Continuar";
+        } else if(state==="paused" && !force){
+          $("overlay").hidden = true;
+          state = balls.some(function(b){return b.stuck;}) ? "ready" : "playing";
+          if(state==="ready") $("hint").hidden = false;
+          $("pauseBtn").textContent = "⏸ Pausar";
+        }
+        renderEffects();
+      }
+      function newGame(){
+        level = 1; cycle = 0; score = 0; lives = 3; // progresso desbloqueado é mantido
+        buildLevel(1); showReady();
+        toast("Fase 1 — Aquecimento. Boa sorte!");
+      }
+      function ovAction(){
+        if(state==="menu" || state==="gameover") newGame();
+        else if(state==="paused") togglePause();
+        else if(state==="levelclear" || state==="victory"){
+          if(level===40){ level = 1; cycle++; } else level++;
+          buildLevel(level); showReady();
+          toast("Fase " + level + " — " + LEVELS[level-1].name);
+        }
+      }
+      $("ovBtn").addEventListener("click", ovAction);
+      $("pauseBtn").addEventListener("click", function(){ togglePause(); });
+      $("restartBtn").addEventListener("click", newGame);
+      $("soundBtn").addEventListener("click", function(){
+        soundOn = !soundOn;
+        $("soundBtn").textContent = soundOn ? "🔊 Som" : "🔇 Mudo";
+        if(soundOn) sfx("power");
+      });
+      var fireBtn = $("fireBtn");
+      fireBtn.addEventListener("pointerdown", function(e){ e.preventDefault(); firingHeld = true; shoot(); });
+      fireBtn.addEventListener("pointerup", function(){ firingHeld = false; });
+      fireBtn.addEventListener("pointerleave", function(){ firingHeld = false; });
+
+      /* ---------- Início ---------- */
+      buildLevel(1);
+      state = "menu";
+      showOverlay("40 fases · desbloqueio em sequência", "Brick Breaker",
+        "Quebre os blocos, desvie da cápsula que encolhe a barra e pegue as boas: barra gigante, bolinhas duplicadas, laser para atirar, escudo e bola de fogo. A fase seguinte só abre depois que você conclui a atual — e a dificuldade sobe aos poucos, fase a fase, até a Lenda Final.",
+        "▶ Jogar");
+      renderEffects();
+      requestAnimationFrame(frame);
+    })();
+    </script>
+  </body>
+</html>
